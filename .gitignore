@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.py[cod]
+*.so
+*.egg
+*.egg-info/
+dist/
+build/
+*.log
+
+# Environments
+.env
+venv/
+ENV/
+env/
+.venv/
+
+# Django
+/media/
+staticfiles/
+*.pot
+*.pyc
+
+# VSCode
+.vscode/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Local settings
+*.local
+
+.sqlite3

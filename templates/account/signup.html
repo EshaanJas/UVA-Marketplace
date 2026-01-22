@@ -1,0 +1,39 @@
+{% extends 'base.html' %}
+{% load socialaccount %}
+
+{% block title %}Sign up — UVA Marketplace{% endblock %}
+
+{% block content %}
+  <div class="card" style="max-width:560px;margin:0 auto">
+    <h2 class="center">Create an account</h2>
+    <p class="lead center">Sign up quickly using Google or fill out the form below.</p>
+
+    <div style="margin-top:12px" class="center">
+      <a class="btn" href="{% provider_login_url 'google' process='signup' %}">Sign up with Google</a>
+    </div>
+
+    <div style="margin:18px 0;display:flex;align-items:center;gap:8px;justify-content:center">
+      <hr style="flex:1;border:none;border-top:1px solid #edf2f7" />
+      <small style="color:#94a3b8">or</small>
+      <hr style="flex:1;border:none;border-top:1px solid #edf2f7" />
+    </div>
+
+    {% if form %}
+      <form method="post" action="{% url 'account_signup' %}">
+        {% csrf_token %}
+        {% for field in form.visible_fields %}
+          <div class="form-field">
+            {{ field.label_tag }}
+            {{ field }}
+            {% if field.help_text %}<small class="lead">{{ field.help_text }}</small>{% endif %}
+          </div>
+        {% endfor %}
+        <div class="center">
+          <button type="submit" class="btn">Create account</button>
+        </div>
+      </form>
+    {% endif %}
+
+    <p class="center" style="margin-top:12px">Already have an account? <a href="{% url 'account_login' %}">Sign in</a></p>
+  </div>
+{% endblock %}

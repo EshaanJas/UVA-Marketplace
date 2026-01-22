@@ -1,0 +1,478 @@
+:root{
+  --bg:#f7f9fb;
+  --card:#ffffff;
+  --muted:#6b7280;
+  --accent:#2563eb;
+  --accent-700:#1e40af;
+  --success:#10b981;
+}
+*{
+    box-sizing:border-box
+}
+
+body{
+    font-family:Inter, Roboto, Arial, sans-serif;
+    margin:0;
+    background:var(--bg);
+    color:#111
+}
+
+.container{
+    max-width:960px;
+    margin:28px auto;
+    padding:0 16px
+}
+
+.site-header{
+    background:#fff;
+    border-bottom:1px solid #e6e9ee
+}
+
+.site-header .nav{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:12px 16px
+}
+
+.brand{
+    font-weight:700;
+    color:var(--accent);
+    text-decoration:none
+}
+
+.site-header nav a{
+    margin-left:12px;
+    color:var(--muted);
+    text-decoration:none
+}
+
+.site-header nav a:hover{
+    color:var(--accent-700)
+}
+
+main.container{
+    padding-top:36px
+}
+
+.card{
+    background:var(--card);
+    padding:24px;
+    border-radius:8px;
+    box-shadow:0 1px 3px rgba(16,24,40,0.04);
+    border:1px solid #eef2f7
+}
+
+.header{
+    display:flex;
+    align-items:center;
+    justify-content:space-between
+}
+
+.lead{
+    color:var(--muted)
+}
+
+.btn{
+    display:inline-block;
+    padding:10px 16px;
+    border-radius:6px;
+    text-decoration:none;
+    color:#fff;
+    background:var(--accent);
+    border:none;cursor:pointer
+}
+
+.btn.secondary{
+    background:#64748b
+}
+
+.btn.ghost{
+    background:transparent;
+    color:var(--accent);
+    border:1px solid var(--accent)
+}
+
+.row{
+    display:flex;
+    gap:16px;
+    flex-wrap:wrap
+}
+
+.col{
+    flex:1
+}
+
+.center{
+    text-align:center
+}
+
+.badge{
+    display:inline-block;
+    padding:4px 8px;
+    border-radius:999px;
+    font-size:12px;
+    color:#fff;background:var(--muted)
+}
+
+.badge.admin{
+    background:#ef4444
+}
+
+.badge.user{
+    background:var(--success)
+}
+
+.account-actions{
+    margin-top:16px
+}
+
+.form-field{
+    margin-bottom:12px
+}
+
+.form-field label{
+    display:block;
+    margin-bottom:6px;
+    color:var(--muted);
+    font-size:14px
+}
+
+.form-field input{
+    width:100%;
+    padding:10px;
+    border:1px solid #d1d5db;
+    border-radius:6px
+}
+
+footer.site-footer{
+    padding:18px 0;
+    text-align:center;
+    color:var(--muted);
+    margin-top:44px
+}
+
+@media (max-width:640px){
+    .row{flex-direction:column}.site-header .nav{padding:10px}.container{margin:12px auto}
+}
+/* --- Chat UI additions (bottom-right popup) --- */
+#chat-bar {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  width: 20rem;
+  max-width: calc(100% - 2rem);
+  max-height: 75vh;
+  z-index: 9999;
+  pointer-events: auto;
+  box-shadow: 0 10px 30px rgba(16,24,40,0.12);
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+  overflow: hidden;
+}
+
+/* small padding helpers */
+#chat-bar .p-2 { padding: 0.5rem; }
+#chat-bar .p-3 { padding: 0.75rem; }
+#chat-bar .rounded-lg { border-radius: 0.5rem; }
+
+/* Previews container (holds header, messages, input) */
+#chat-previews {
+  background: var(--card);
+  /* allow the previews panel to grow on taller screens while remaining responsive */
+  max-height: 75vh;
+  min-height: 10rem;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 0.5rem;
+  box-shadow: 0 6px 18px rgba(16,24,40,0.06) inset;
+}
+
+/* Header (sticky) */
+.chat-header {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  background: inherit;
+  backdrop-filter: blur(6px);
+}
+
+/* Wrapper so messages can scroll independently */
+.chat-messages-wrap { overflow: hidden; }
+
+/* Scrollable messages area */
+#chat-message-list {
+  padding: 0.75rem;
+  max-height: 12.5rem; /* leaves room for header + input */
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+/* Avatar for incoming messages */
+.chat-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 9999px;
+  background: #e6eefc;
+  color: var(--accent-700);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+  font-size: 0.85rem;
+}
+
+/* Avatars used in various chat UI places */
+.chat-preview-avatar,
+.message-avatar,
+.chat-message-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 9999px;
+  object-fit: cover;
+  display: inline-block;
+  flex-shrink: 0;
+  background: #f3f4f6;
+  border: 1px solid rgba(0,0,0,0.04);
+}
+
+/* Layout helpers for message rows */
+.chat-message-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+/* Bubble wrapper to keep avatar + bubble aligned and responsive */
+.message-bubble {
+  display: flex;
+  flex-direction: column;
+  max-width: 75%;
+  word-break: break-word;
+}
+
+/* Smaller avatar on very small screens for space */
+@media (max-width: 420px) {
+  .chat-preview-avatar,
+  .message-avatar,
+  .chat-message-avatar {
+    width: 28px;
+    height: 28px;
+  }
+  #chat-bar { width: calc(100% - 1rem); }
+}
+
+/* Improve focus visibility for avatar links */
+.chat-preview-avatar:focus,
+.message-avatar:focus,
+.chat-message-avatar:focus {
+  outline: 3px solid rgba(37,99,235,0.18);
+  outline-offset: 2px;
+}
+
+/* Outgoing / incoming bubble styles to clearly distinguish */
+.msg-me .inline-block {
+  background: var(--accent);
+  color: #fff;
+  border-radius: 12px;
+  padding: 0.5rem 0.75rem;
+}
+
+.msg-them .inline-block {
+  background: #f3f4f6;
+  color: #111;
+  border-radius: 12px;
+  padding: 0.5rem 0.75rem;
+}
+
+/* Meta/time styling */
+#chat-message-list .text-xs {
+  font-size: 0.7rem;
+  color: #6b7280;
+  margin-top: 0.25rem;
+}
+
+/* Sticky input area at bottom of previews */
+.chat-input {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  background: inherit;
+  padding: 0.5rem;
+  border-top: 1px solid rgba(0,0,0,0.04);
+}
+
+/* Chat input visuals */
+.chat-input input[type="text"]{
+  padding: 0.5rem 0.6rem;
+  border-radius: 8px;
+  border: 1px solid #e5e7eb;
+  width: 100%;
+}
+
+/* Ensure bubbles wrap gracefully */
+#chat-message-list .inline-block {
+  max-width: 100%;
+  overflow-wrap: normal;
+  word-break: normal;
+  white-space: normal;
+}
+
+/* Scrollbar styling */
+#chat-previews::-webkit-scrollbar,
+#chat-message-list::-webkit-scrollbar { width: 8px; height: 8px; }
+#chat-previews::-webkit-scrollbar-thumb,
+#chat-message-list::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.06); border-radius: 8px; }
+
+/* Mobile adjustments */
+@media (max-width: 640px) {
+  #chat-bar { right: 0.5rem; bottom: 0.5rem; width: calc(100% - 1rem); max-width: none; }
+  #chat-launcher { right: 0.5rem; bottom: 0.5rem; }
+}
+
+/* Accessibility focus outlines */
+#chat-bar button:focus,
+#chat-launcher:focus,
+#chat-previews [tabindex]:focus,
+#chat-previews button:focus {
+  outline: 3px solid rgba(37,99,235,0.18);
+  outline-offset: 2px;
+}
+
+/* Smooth animation for new messages */
+.new-message {
+  animation: slideInMessage 0.3s ease-out;
+}
+
+@keyframes slideInMessage {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Prevent scroll jumping during polling */
+#chat-message-list {
+  scroll-behavior: smooth;
+}
+
+/* Chat listing card (preview) */
+.chat-listing-card {
+  border: 1px solid #e5e7eb;
+  padding: 8px;
+  border-radius: 8px;
+  background: #ffffff;
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+}
+.chat-listing-card img {
+  width: 120px;
+  height: 90px;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid rgba(0,0,0,0.04);
+}
+.chat-listing-card .truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chat-listing-card .price {
+  color: #059669;
+  font-weight: 600;
+  margin-top: 4px;
+}
+.chat-listing-card a {
+  color: #0ea5e9;
+}
+
+/* Add a subtle indicator for new messages from others */
+.message-bubble[data-from-other="true"] {
+  position: relative;
+}
+
+.message-bubble[data-from-other="true"]::before {
+  content: '';
+  position: absolute;
+  left: -3px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 3px;
+  height: 3px;
+  background-color: var(--accent);
+  border-radius: 50%;
+  animation: pulse 1.5s infinite;
+}
+
+@keyframes pulse {
+  0% {
+    opacity: 1;
+    transform: translateY(-50%) scale(1);
+  }
+  50% {
+    opacity: 0.5;
+    transform: translateY(-50%) scale(1.2);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(-50%) scale(1);
+  }
+}
+/* Unread badge styles for chat previews - strengthened specificity to ensure visibility */
+#chat-previews .unread-badge,
+#chat-bar #chat-previews .unread-badge {
+  display: inline-flex !important;
+  min-width: 0 !important;
+  line-height: 0 !important;
+  align-items: center !important;
+  justify-content: center !important;
+  margin-left: 0.5rem !important;
+  transition: all 120ms ease !important;
+  font-size: 0 !important; /* prevent any accidental number rendering */
+  vertical-align: middle !important;
+}
+
+/* Unread: blue dot (high specificity, important flags) */
+#chat-previews .unread-badge.unread,
+#chat-bar #chat-previews .unread-badge.unread {
+  height: 10px !important;
+  width: 10px !important;
+  padding: 0 !important;
+  border-radius: 9999px !important;
+  background: var(--accent) !important;
+  display: inline-block !important;
+  box-shadow: 0 0 0 6px rgba(37,99,235,0.06) !important;
+}
+
+/* Bold most-recent preview text when conversation has unread messages (force) */
+#chat-previews .conversation-unread .last-msg,
+#chat-bar #chat-previews .conversation-unread .last-msg {
+  font-weight: 700 !important;
+  color: #0f172a !important; /* stronger text for emphasis */
+}
+
+/* Read: small neutral dot (force) */
+#chat-previews .unread-badge.read,
+#chat-bar #chat-previews .unread-badge.read {
+  height: 8px !important;
+  width: 8px !important;
+  padding: 0 !important;
+  border-radius: 9999px !important;
+  background: #9ca3af !important; /* gray */
+  display: inline-block !important;
+}
+
+/* Defensive: ensure unread-badge does not show textual content even if inserted */
+#chat-previews .unread-badge::before,
+#chat-previews .unread-badge::after,
+#chat-bar #chat-previews .unread-badge::before,
+#chat-bar #chat-previews .unread-badge::after {
+  content: '' !important;
+}

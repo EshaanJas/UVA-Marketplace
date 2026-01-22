@@ -1,0 +1,13 @@
+<h1>Uploaded Files</h1>
+
+<ul>
+    {% for f in files %}
+        <li>
+            <a href="{{ f.file.url }}">{{ f.file.name }}</a> ({{ f.uploaded_at }})
+        </li>
+    {% empty %}
+        <li>No files uploaded yet.</li>
+    {% endfor %}
+</ul>
+
+<a href="{% url 'upload_file' %}">Upload another file</a>

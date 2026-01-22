@@ -1,0 +1,331 @@
+{% extends 'base.html' %}
+{% block title %}{{ action }} Listing — Marketplace{% endblock %}
+
+{% block content %}
+<div class="container mx-auto max-w-6xl">
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <!-- Left: Edit form -->
+    <section class="bg-white dark:bg-gray-900 rounded-lg p-6 shadow-sm">
+      <h1 class="text-2xl font-bold mb-4">{{ action }} Listing</h1>
+
+      <form id="listing-form" method="post" novalidate>
+        {% csrf_token %}
+        <div class="space-y-4">
+          {{ form.non_field_errors }}
+          {% if form.errors %}
+            <div class="bg-red-50 border border-red-200 text-red-700 p-3 rounded-md">
+              <strong class="block mb-2">There were validation errors — please fix:</strong>
+              <ul class="list-disc pl-5">
+                {% for field, errs in form.errors.items %}
+                  <li><strong>{{ field|capfirst }}:</strong> {{ errs|join:", " }}</li>
+                {% endfor %}
+              </ul>
+            </div>
+          {% endif %}
+
+          <div>
+            <label class="block text-sm font-medium mb-1">Title <span class="text-red-500">*</span></label>
+            {{ form.title }}
+            {{ form.title.errors }}
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium mb-1">Price</label>
+            {{ form.price }}
+            {{ form.price.errors }}
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium mb-1">Category</label>
+            {{ form.category }}
+            {{ form.category.errors }}
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium mb-1">Condition</label>
+            {{ form.condition }}
+            {{ form.condition.errors }}
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium mb-1">Description <span class="text-sm text-gray-500">(Required)</span></label>
+            {{ form.description }}
+            {{ form.description.errors }}
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium mb-1">Photos · <span id="photo-count">0</span> / 10</label>
+            <div class="flex items-center gap-3">
+              <button id="upload-btn" type="button" class="inline-flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-md text-sm font-medium">
+                <span class="material-symbols-outlined">photo_library</span> Add photos
+              </button>
+              <p class="text-sm text-gray-500">You can upload up to 10 photos. Images upload immediately.</p>
+            </div>
+            <input id="image-input" type="file" accept="image/*" class="hidden" multiple />
+            <div id="upload-status" class="mt-2 text-sm text-gray-600"></div>
+            <!-- container for hidden inputs to send attached image URLs with the form -->
+            <div id="attached-images-container"></div>
+          </div>
+
+          <div class="flex items-center gap-3">
+            <label class="inline-flex items-center">
+              {{ form.is_public }} <span class="ml-2 text-sm">Public</span>
+            </label>
+          </div>
+
+          <div class="pt-4 flex gap-2 items-center">
+            <button type="submit" class="btn">{{ action }}</button>
+            <a href="{% url 'listings:index' %}" class="btn secondary">Cancel</a>
+            {% if listing %}
+              {% csrf_token %}
+            </form>
+            {% endif %}
+          </div>
+        </div>
+      </form>
+    </section>
+
+    <!-- Right: Live preview -->
+    <aside class="bg-white dark:bg-gray-900 rounded-lg p-6 shadow-sm">
+      <div class="flex items-start justify-between mb-3">
+        <div>
+          <p class="text-sm text-gray-500">Marketplace</p>
+          <p class="text-lg font-semibold">Listing preview</p>
+        </div>
+        <div class="text-xs text-gray-400">Preview updates live</div>
+      </div>
+
+      <div class="border rounded-md overflow-hidden">
+        <div id="preview-media" class="h-64 bg-gray-100 flex items-center justify-center relative">
+          <button id="preview-prev" class="absolute left-2 top-1/2 transform -translate-y-1/2 bg-black/40 text-white rounded-full p-2" aria-label="Previous image" style="display:none">‹</button>
+          <div id="preview-slide" class="w-full h-64 flex items-center justify-center overflow-hidden">
+            <p class="text-sm text-gray-500">No photos yet</p>
+          </div>
+          <button id="preview-next" class="absolute right-2 top-1/2 transform -translate-y-1/2 bg-black/40 text-white rounded-full p-2" aria-label="Next image" style="display:none">›</button>
+        </div>
+
+        <div class="p-4">
+          <h2 id="preview-title" class="text-xl font-semibold">Item for sale</h2>
+          <p id="preview-seller" class="text-sm text-gray-500 mt-1">{{ seller_name|default:"Your name" }}</p>
+          <p id="preview-category" class="text-sm text-gray-500 mt-1">Category: <span>Unspecified</span></p>
+          <p id="preview-condition" class="text-sm text-gray-500 mt-1">Condition: <span>Used</span></p>
+          <p id="preview-price" class="text-lg font-bold text-gray-900 mt-3">$0.00</p>
+          <p id="preview-description" class="text-sm text-gray-700 mt-4">Be as descriptive as possible.</p>
+        </div>
+      </div>
+
+      <div class="mt-4 text-xs text-gray-500">
+        Marketplace items are public and can be seen by anyone on or off the site. See our policies.
+      </div>
+    </aside>
+  </div>
+</div>
+
+{% if existing_images %}
+  {{ existing_images|json_script:"existing_images_json" }}
+{% else %}
+  <script id="existing_images_json" type="application/json">[]</script>
+{% endif %}
+<script>
+(function(){
+  const MAX_IMAGES = 10;
+  const uploadBtn = document.getElementById('upload-btn');
+  const imgInput = document.getElementById('image-input');
+  const status = document.getElementById('upload-status');
+  const attachedContainer = document.getElementById('attached-images-container');
+  const photoCount = document.getElementById('photo-count');
+
+  // carousel state
+  const slides = [];
+  let currentIndex = 0;
+  
+  const previewSlide = document.getElementById('preview-slide');
+  const previewPrev = document.getElementById('preview-prev');
+  const previewNext = document.getElementById('preview-next');
+  
+  const previewTitle = document.getElementById('preview-title');
+  const previewPrice = document.getElementById('preview-price');
+  const previewDescription = document.getElementById('preview-description');
+  const previewCategory = document.getElementById('preview-category');
+  const previewCondition = document.getElementById('preview-condition');
+
+  const existingJSON = document.getElementById('existing_images_json')?.textContent || '[]';
+  const existing = JSON.parse(existingJSON);
+  if(Array.isArray(existing) && existing.length){
+    existing.forEach(e => {
+      // push into slides state
+      slides.push({ url: e.url, thumbnail: e.thumbnail_url, alt: e.alt });
+      // create corresponding hidden inputs so form will submit them
+      const inp = document.createElement('input');
+      inp.type = 'hidden';
+      inp.name = 'image_urls';
+      inp.value = e.url;
+      attachedContainer.appendChild(inp);
+      const tInp = document.createElement('input');
+      tInp.type = 'hidden';
+      tInp.name = 'thumbnail_urls';
+      tInp.value = e.thumbnail_url || '';
+      attachedContainer.appendChild(tInp);
+    });
+  }
+
+// initialize existing images preview (if any)
+updatePhotoCount();
+if (slides.length) showSlide(0);
+  function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+      const cookies = document.cookie.split(';');
+      for (let i = 0; i < cookies.length; i++) {
+        const cookie = cookies[i].trim();
+        if (cookie.substring(0, name.length + 1) === (name + '=')) {
+          cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+          break;
+        }
+      }
+    }
+    return cookieValue;
+  }
+
+  uploadBtn.addEventListener('click', ()=> imgInput.click());
+
+  function updatePhotoCount(){
+    photoCount.textContent = attachedContainer.querySelectorAll('input[name="image_urls"]').length;
+  }
+
+  async function uploadFile(file){
+    if(attachedContainer.querySelectorAll('input[name="image_urls"]').length >= MAX_IMAGES){
+      alert('Max images reached');
+      return null;
+    }
+    status.textContent = 'Uploading...';
+    const fd = new FormData();
+    fd.append('file', file);
+
+    const resp = await fetch("{% url 'listings:upload_image' %}", {
+      method: 'POST',
+      body: fd,
+      headers: { 'X-CSRFToken': getCookie('csrftoken') }
+    });
+    if(!resp.ok){
+      const txt = await resp.text();
+      throw new Error(txt || 'Upload failed');
+    }
+    const j = await resp.json();
+    return j;
+  }
+
+  function showSlide(index){
+    if(slides.length === 0){
+      previewSlide.innerHTML = '<p class="text-sm text-gray-500">No photos yet</p>';
+      previewPrev.style.display = 'none';
+      previewNext.style.display = 'none';
+      return;
+    }
+    currentIndex = (index + slides.length) % slides.length;
+    const s = slides[currentIndex];
+    previewSlide.innerHTML = '';
+    const img = document.createElement('img');
+    img.src = s.thumbnail || s.url;
+    img.alt = s.alt || '';
+    img.className = 'w-full h-64 object-cover';
+    previewSlide.appendChild(img);
+    previewPrev.style.display = slides.length > 1 ? 'block' : 'none';
+    previewNext.style.display = slides.length > 1 ? 'block' : 'none';
+  }
+
+  function nextSlide(){ showSlide(currentIndex + 1); }
+  function prevSlide(){ showSlide(currentIndex - 1); }
+
+  previewNext.addEventListener('click', nextSlide);
+  previewPrev.addEventListener('click', prevSlide);
+
+  // allow left/right keys to navigate
+  document.addEventListener('keydown', (e)=>{
+    if(e.key === 'ArrowRight') nextSlide();
+    if(e.key === 'ArrowLeft') prevSlide();
+  });
+
+  // simple touch swipe support
+  let touchStartX = null;
+  previewSlide.addEventListener('touchstart', (e)=> { touchStartX = e.touches[0].clientX; });
+  previewSlide.addEventListener('touchend', (e)=> {
+    if(touchStartX === null) return;
+    const dx = (e.changedTouches[0].clientX - touchStartX);
+    if(Math.abs(dx) > 40){
+      if(dx < 0) nextSlide(); else prevSlide();
+    }
+    touchStartX = null;
+  });
+
+  function addAttachedImage(url, thumb, alt){
+    // create hidden input(s) so server receives image_urls
+    const inp = document.createElement('input');
+    inp.type = 'hidden';
+    inp.name = 'image_urls';
+    inp.value = url;
+    attachedContainer.appendChild(inp);
+    // optional thumbnail input pair
+    const tInp = document.createElement('input');
+    tInp.type = 'hidden';
+    tInp.name = 'thumbnail_urls';
+    tInp.value = thumb || '';
+    attachedContainer.appendChild(tInp);
+    // push into slides state
+    slides.push({url: url, thumbnail: thumb, alt: alt || ''});
+    // show newest slide
+    showSlide(slides.length - 1);
+    updatePhotoCount();
+  }
+
+  imgInput.addEventListener('change', async (e)=>{
+    const files = Array.from(e.target.files || []);
+    for(const f of files){
+      try{
+        const res = await uploadFile(f);
+        addAttachedImage(res.url, res.thumbnail_url, '');
+        status.textContent = 'Uploaded';
+      }catch(err){
+        console.error(err);
+        status.textContent = 'Error: ' + (err.message || 'Upload failed');
+      }finally{
+        setTimeout(()=> status.textContent = '', 2500);
+      }
+    }
+    imgInput.value = '';
+  });
+
+  // Live preview bindings
+  const titleField = document.querySelector('[name="title"]');
+  const priceField = document.querySelector('[name="price"]');
+  const descField = document.querySelector('[name="description"]');
+  const categoryField = document.querySelector('[name="category"]');
+  const conditionField = document.querySelector('[name="condition"]');
+
+  function fmtPrice(val){
+    if(!val) return '$0.00';
+    return '$' + parseFloat(val).toFixed(2);
+  }
+
+  titleField?.addEventListener('input', ()=> previewTitle.textContent = titleField.value || 'Item for sale');
+  priceField?.addEventListener('input', ()=> previewPrice.textContent = fmtPrice(priceField.value));
+  descField?.addEventListener('input', ()=> previewDescription.textContent = descField.value || 'Be as descriptive as possible.');
+  categoryField?.addEventListener('change', ()=> {
+    const v = categoryField.value || 'Unspecified';
+    document.querySelector('#preview-category span').textContent = v;
+  });
+  conditionField?.addEventListener('change', ()=> {
+    const v = conditionField.value || 'Used';
+    document.querySelector('#preview-condition span').textContent = v;
+  });
+
+  // initialize preview values from fields (in case of browser autofill)
+  previewTitle.textContent = titleField?.value || previewTitle.textContent;
+  previewPrice.textContent = fmtPrice(priceField?.value);
+  previewDescription.textContent = descField?.value || previewDescription.textContent;
+  if(categoryField) document.querySelector('#preview-category span').textContent = categoryField.value || 'Unspecified';
+  if(conditionField) document.querySelector('#preview-condition span').textContent = conditionField.value || 'Used';
+
+})();
+</script>
+{% endblock %}

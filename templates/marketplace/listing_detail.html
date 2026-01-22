@@ -1,0 +1,267 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{{ listing.title }} — Marketplace{% endblock %}
+
+{% block content %}
+<div class="container mx-auto">
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <div class="lg:col-span-2">
+      <!-- Carousel -->
+      <div id="carousel" class="relative" aria-roledescription="carousel" data-current="0">
+        <div id="carousel-viewport" class="overflow-hidden rounded-lg bg-gray-100">
+          {% for img in images %}
+            <img data-index="{{ forloop.counter0 }}" src="{{ img.url }}" alt="{{ img.alt }}" class="w-full h-96 object-contain carousel-slide {% if not forloop.first %}hidden{% endif %}">
+          {% empty %}
+            <img src="https://via.placeholder.com/1200x800" alt="No image" class="w-full h-96 object-cover">
+          {% endfor %}
+        </div>
+
+        <div id="carousel-live" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
+        {% if images|length > 1 %}
+        <button id="prev" class="absolute left-2 top-1/2 -translate-y-1/2 bg-white/80 rounded-full p-2" aria-label="Previous image"><</button>
+        <button id="next" class="absolute right-2 top-1/2 -translate-y-1/2 bg-white/80 rounded-full p-2" aria-label="Next image">></button>
+        {% endif %}
+      </div>
+
+      <!-- Thumbnails -->
+      <div class="mt-3 flex gap-2 overflow-auto" role="tablist" aria-label="Listing images">
+        {% for img in images %}
+          <button class="thumbnail-btn border rounded-md p-1" data-index="{{ forloop.counter0 }}" role="tab" aria-selected="{% if forloop.first %}true{% else %}false{% endif %}" tabindex="{% if forloop.first %}0{% else %}-1{% endif %}">
+            <img src="{{ img.thumbnail_url|default:img.url }}" alt="{{ img.alt }}" class="h-20 w-20 object-cover">
+          </button>
+        {% endfor %}
+      </div>
+    </div>
+
+    <aside class="bg-white dark:bg-gray-900 rounded-lg p-4 shadow-sm">
+      <div class="flex items-start gap-3">
+        <div>
+          <h1 class="text-2xl font-bold">
+            {{ listing.title }}
+            {% if listing.is_sold %}
+              <span class="ml-2 inline-block bg-red-100 text-red-800 text-sm px-2 py-1 rounded">Sold</span>
+            {% endif %}
+          </h1>
+          <p class="text-sm text-gray-500 mt-1">by <strong>{{ listing.seller.get_full_name|default:listing.seller.username }}</strong></p>
+          <p class="text-xs text-gray-400">Posted {{ listing.created_at|date:"M j, Y" }}</p>
+        </div>
+        <div class="ml-auto text-right">
+          <p class="text-lg font-bold text-gray-900">${{ listing.price }}</p>
+          <p class="text-sm text-gray-500">{{ listing.category }}</p>
+          <p class="text-sm text-gray-500">Condition: {{ listing.condition }}</p>
+        </div>
+      </div>
+
+      <p class="mt-4 text-gray-700 dark:text-gray-200">{{ listing.description }}</p>
+
+      <div class="mt-6 flex flex-col gap-3">
+        {% if listing.seller %}
+        <button type="button" class="btn message-btn" data-seller="{{ listing.seller.username }}" data-listing-id="{{ listing.pk }}">Message seller</button>
+        {% else %}
+        <button type="button" class="btn" disabled>Message seller</button>
+        {% endif %}
+
+        {% if user.is_authenticated %}
+          {% if user == listing.seller or user.is_staff %}
+          <div class="pt-4 border-t border-gray-100 dark:border-gray-800 flex items-center gap-2">
+            {% if not listing.is_sold %}
+              <a href="{% url 'listings:edit' listing.pk %}" class="btn">Edit</a>
+            {% else %}
+              <button type="button" class="btn opacity-50 cursor-not-allowed" disabled title="Sold items cannot be edited">Edit</button>
+            {% endif %}
+
+            <form method="post" action="{% url 'listings:delete' listing.pk %}" onsubmit="return confirm('Delete this listing?');" style="display:inline;">
+              {% csrf_token %}
+              <button type="submit" class="btn secondary">Delete</button>
+            </form>
+
+            <form method="post" action="{% url 'listings:mark_sold' listing.pk %}" style="display:inline;">
+              {% csrf_token %}
+              {% if listing.is_sold %}
+                <button type="submit" class="btn neutral">Mark as available</button>
+              {% else %}
+                <button type="submit" class="btn warning">Mark as sold</button>
+              {% endif %}
+            </form>
+
+            <form method="post" action="{% url 'listings:mark_private' listing.pk %}" style="display:inline;">
+              {% csrf_token %}
+              {% if listing.is_public %}
+                <button type="submit" class="btn secondary">Make private</button>
+              {% else %}
+                <button type="submit" class="btn secondary">Make public</button>
+              {% endif %}
+            </form>
+          </div>
+
+          {% if listing.is_sold %}
+            <div class="text-xs text-red-600 mt-2">
+              Marked sold {{ listing.sold_at|date:"M j, Y, g:ia" }}
+            </div>
+          {% endif %}
+          {% endif %}
+        {% endif %}
+      </div>
+    </aside>
+  </div>
+</div>
+
+<script>
+(function(){
+  const slides = Array.from(document.querySelectorAll('.carousel-slide'));
+  const thumbnails = Array.from(document.querySelectorAll('.thumbnail-btn'));
+  let current = 0;
+
+  function show(idx){
+    if(slides.length === 0) return;
+    slides.forEach(s => s.classList.add('hidden'));
+    if(slides[idx]) slides[idx].classList.remove('hidden');
+    thumbnails.forEach(t => t.setAttribute('aria-selected','false'));
+    thumbnails.forEach(t => t.setAttribute('tabindex','-1'));
+    if(thumbnails[idx]){
+      thumbnails[idx].setAttribute('aria-selected','true');
+      thumbnails[idx].setAttribute('tabindex','0');
+      thumbnails[idx].focus({preventScroll:true});
+    }
+    current = idx;
+    const live = document.getElementById('carousel-live');
+    if(live) live.textContent = `Image ${idx+1} of ${slides.length}`;
+    const carousel = document.getElementById('carousel');
+    if(carousel) carousel.setAttribute('data-current', String(current));
+  }
+
+  function next(){ show((current+1) % slides.length); }
+  function prev(){ show((current-1+slides.length) % slides.length); }
+
+  document.getElementById('next')?.addEventListener('click', next);
+  document.getElementById('prev')?.addEventListener('click', prev);
+
+  thumbnails.forEach((btn, i) => btn.addEventListener('click', ()=> show(i)));
+
+  document.addEventListener('keydown', (e)=>{
+    if(e.key === 'ArrowRight') next();
+    if(e.key === 'ArrowLeft') prev();
+    if(e.key === 'Escape') thumbnails[0]?.focus();
+  });
+
+  show(0);
+
+  const vp = document.getElementById('carousel-viewport');
+  let startX = null;
+  vp?.addEventListener('touchstart', e => startX = e.touches[0].clientX);
+  vp?.addEventListener('touchend', e => {
+    if(startX === null) return;
+    const dx = e.changedTouches[0].clientX - startX;
+    if(Math.abs(dx) > 40){ if(dx < 0) next(); else prev(); }
+    startX = null;
+  });
+
+  // dynamic add helper
+  const carouselApi = {
+    slides,
+    thumbnails,
+    show,
+    addSlide(el, thumb){
+      const vp = document.getElementById('carousel-viewport');
+      vp.appendChild(el);
+      slides.push(el);
+      const tablist = document.querySelector('[role="tablist"]');
+      tablist.appendChild(thumb);
+      thumbnails.push(thumb);
+      const idx = slides.length - 1;
+      el.setAttribute('data-index', String(idx));
+      thumb.setAttribute('data-index', String(idx));
+      thumb.addEventListener('click', ()=> show(idx));
+    }
+  };
+  window.UVA_CAROUSEL = carouselApi;
+
+  // upload attach logic
+  const uploadInput = document.getElementById('image-input');
+  const statusEl = document.getElementById('upload-status');
+  const listingId = Number("{{ listing.pk|default:0 }}");
+  function getCookie(name){ let v=null; if(document.cookie && document.cookie!==''){ document.cookie.split(';').forEach(c=>{ const kv=c.trim(); if(kv.startsWith(name+'=')){ v=decodeURIComponent(kv.split('=')[1]); } }); } return v; }
+
+  if(uploadInput){
+    uploadInput.addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if(!file) return;
+      statusEl.textContent = 'Uploading...';
+      try{
+        const fd = new FormData();
+        fd.append('file', file);
+        const up = await fetch("{% url 'listings:upload_image' %}", { method:'POST', body:fd, headers:{ 'X-CSRFToken': getCookie('csrftoken') }} );
+        if(!up.ok){ throw new Error(await up.text()); }
+        const uj = await up.json();
+        const url = uj.url;
+        const thumb = uj.thumbnail_url;
+
+        const attachFd = new FormData();
+        attachFd.append('listing_id', String(listingId));
+        attachFd.append('url', url);
+        attachFd.append('thumbnail_url', thumb || '');
+        const at = await fetch("{% url 'listings:attach_image' %}", { method:'POST', body:attachFd, headers:{ 'X-CSRFToken': getCookie('csrftoken') }});
+        if(!at.ok) throw new Error(await at.text());
+        const aj = await at.json();
+
+        // build DOM nodes
+        const slide = document.createElement('img');
+        slide.src = url;
+        slide.alt = file.name || 'Listing image';
+        slide.className = 'w-full h-96 object-contain carousel-slide hidden';
+
+        const thumbBtn = document.createElement('button');
+        thumbBtn.className = 'thumbnail-btn border rounded-md p-1';
+        thumbBtn.setAttribute('role','tab');
+        thumbBtn.setAttribute('aria-selected','false');
+        thumbBtn.tabIndex = -1;
+        const timg = document.createElement('img');
+        timg.src = thumb || url;
+        timg.alt = file.name || 'Thumbnail';
+        timg.className = 'h-20 w-20 object-cover';
+        thumbBtn.appendChild(timg);
+
+        window.UVA_CAROUSEL.addSlide(slide, thumbBtn);
+        window.UVA_CAROUSEL.show(window.UVA_CAROUSEL.slides.length - 1);
+
+        statusEl.textContent = 'Upload complete';
+      }catch(err){
+        console.error(err);
+        statusEl.textContent = 'Error: ' + (err.message||'Upload failed');
+      }finally{
+        uploadInput.value = '';
+        setTimeout(()=> statusEl.textContent = '', 3000);
+      }
+    });
+  }
+
+})();
+</script>
+
+<!-- Message modal (shared UI) -->
+<div id="message-modal" class="fixed inset-0 hidden items-center justify-center z-50">
+  <div class="absolute inset-0 bg-black/50"></div>
+  <div class="bg-white dark:bg-gray-900 rounded-lg shadow-lg max-w-lg w-full z-10 overflow-hidden">
+    <div class="p-4 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between">
+      <h3 class="text-lg font-semibold">Send Message</h3>
+      <button id="msg-close" class="text-gray-500 hover:text-gray-700">&times;</button>
+    </div>
+    <form id="message-form" method="POST" action="" class="p-4">
+      {% csrf_token %}
+      <input type="hidden" name="recipient" id="msg-recipient" value="">
+      <input type="hidden" name="listing_id" id="msg-listing-id" value="">
+      <div class="mb-3">
+        <label for="msg-body" class="block text-sm font-medium text-gray-700 dark:text-gray-200">Message</label>
+        <textarea id="msg-body" name="body" rows="4" class="mt-1 block w-full border rounded-md px-2 py-1" placeholder="Write a message..."></textarea>
+      </div>
+      <div class="flex items-center justify-end gap-2">
+        <button type="button" id="msg-cancel" class="px-3 py-1 rounded-md border">Cancel</button>
+        <button type="submit" class="px-4 py-2 rounded-md bg-primary text-white">Send</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% endblock %}

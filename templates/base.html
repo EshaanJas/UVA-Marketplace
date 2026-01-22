@@ -1,0 +1,114 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{% block title %}UVA Marketplace{% endblock %}</title>
+
+    <!-- Fonts & icons -->
+    <link href="https://fonts.googleapis.com" rel="preconnect"/>
+    <link href="https://fonts.gstatic.com" rel="preconnect" crossorigin/>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet"/>
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet"/>
+
+    <!-- Tailwind CDN for mockup styling -->
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <script id="tailwind-config">
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            colors: {
+              "primary": "#137fec",
+              "background-light": "#f6f7f8",
+              "background-dark": "#101922",
+            },
+            fontFamily: {
+              "display": ["Inter"]
+            },
+            borderRadius: { "DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px" },
+          },
+        },
+      }
+    </script>
+
+    <link rel="stylesheet" href="{% static 'css/styles.css' %}" />
+    <style>
+      body { font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial; }
+      .material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; }
+    </style>
+  </head>
+  <body class="bg-background-light dark:bg-background-dark text-gray-800 dark:text-gray-100 min-h-screen">
+      <header class="bg-white dark:bg-background-dark/40 border-b border-gray-100 dark:border-gray-800">
+        <div class="container mx-auto flex items-center justify-between px-4 sm:px-6 lg:px-8 h-14">
+          <a class="flex items-center gap-3 font-bold text-2xl text-gray-900 dark:text-white leading-none" href="{% url 'home' %}" aria-label="UVA Marketplace home">
+            <svg class="h-8 w-8 text-primary" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M6 6H42L36 24L42 42H6L12 24L6 6Z" fill="currentColor"/></svg>
+            <span class="ml-1">UVA Marketplace</span>
+          </a>
+  
+          <nav class="flex items-center gap-3 text-sm">
+            <a class="px-2 py-1 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700" href="{% url 'home' %}">Home</a>
+            <a class="px-2 py-1 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700" href="{% url 'listings:index' %}">Browse</a>
+            {% if user.is_authenticated %}
+              <a class="px-2 py-1 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700" href="{% url 'profile' %}">Profile</a>
+              {% if user.is_staff %}
+                <a class="px-2 py-1 rounded-md bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-300 flex items-center gap-2 border border-yellow-200 hover:bg-yellow-200 dark:hover:bg-yellow-900/50" href="{% url 'admin_dashboard' %}" title="Open custom admin panel (Manage users)">
+                  <span class="material-symbols-outlined text-sm">admin_panel_settings</span>
+                  Admin panel
+                </a>
+              {% endif %}
+              <a class="px-2 py-1 rounded-md border border-transparent hover:bg-gray-100 dark:hover:bg-gray-700" href="{% url 'account_logout' %}">Log out</a>
+            {% else %}
+              <a class="px-2 py-1 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700" href="{% url 'account_login' %}">Sign in</a>
+              <a class="px-2 py-1 rounded-md bg-primary text-white hover:bg-primary/90" href="{% url 'account_signup' %}">Sign up</a>
+            {% endif %}
+          </nav>
+        </div>
+      </header>
+
+    <main class="container mx-auto px-4 py-8">
+      {% block content %}{% endblock %}
+    </main>
+ 
+    <footer class="bg-white dark:bg-background-dark/40 border-t border-gray-100 dark:border-gray-700">
+      <div class="container mx-auto px-4 py-3 text-sm text-gray-500 flex items-center justify-center">
+        <small>© UVA Marketplace</small>
+      </div>
+    </footer>
+{% if user.is_authenticated %}
+    <div id="chat-bar" class="fixed right-4 bottom-4 w-80 max-w-full z-50 pointer-events-auto" aria-hidden="false">
+      <div class="bg-white dark:bg-gray-900 rounded-lg shadow-lg overflow-hidden">
+        <div class="p-2 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between">
+          <strong id="chat-bar-label" class="text-sm cursor-pointer">Messages</strong>
+          <div class="flex items-center gap-2">
+            <button id="chat-bar-toggle" class="text-xs text-gray-500" aria-expanded="true" aria-controls="chat-previews">-</button>
+            <button id="chat-bar-close" class="text-xs text-gray-500" aria-label="Close">×</button>
+          </div>
+        </div>
+        <div id="chat-previews" class="max-h-64 overflow-auto">
+          <div class="p-3 text-sm text-gray-500">No conversations yet</div>
+        </div>
+      </div>
+    </div>
+
+    <button id="chat-launcher" aria-hidden="true" class="hidden fixed right-4 bottom-4 w-12 h-12 bg-primary text-white rounded-full shadow-lg flex items-center justify-center z-50" aria-label="Open messages">
+      <span class="material-symbols-outlined">chat_bubble</span>
+    </button>
+{% endif %}
+
+{% if user.is_authenticated %}
+<script>
+  window.USERNAME = "{{ user.username|escapejs }}";
+  window.USER_AVATAR = "{{ user.userprofile.avatar_url|default:'/static/img/avatar-default.svg'|escapejs }}";
+</script>
+{% else %}
+<script>
+  window.USERNAME = "";
+  window.USER_AVATAR = "/static/img/avatar-default.svg";
+</script>
+{% endif %}
+
+    <script src="{% static 'js/messaging.js' %}?v=2"></script>
+  </body>
+</html>

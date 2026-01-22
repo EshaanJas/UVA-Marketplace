@@ -1,0 +1,313 @@
+{% extends 'base.html' %}
+
+{% block title %}Profile — {{ user.username }}{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto py-8">
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <!-- Left: profile card -->
+    <section class="lg:col-span-1">
+      <div class="bg-white dark:bg-gray-900 rounded-lg shadow-sm overflow-hidden">
+        <div class="p-6 flex flex-col items-center gap-4">
+          <div class="relative">
+            <img id="profile-avatar"
+                 src="{% if profile and profile.avatar_url %}{{ profile.avatar_url }}{% else %}https://via.placeholder.com/96{% endif %}"
+                 alt="Avatar"
+                 class="h-24 w-24 rounded-full object-cover bg-gray-100 dark:bg-gray-800 border">
+            {% if request.user == user %}
+              <button id="edit-avatar-btn" title="Change avatar"
+                      class="absolute -bottom-1 -right-1 bg-white dark:bg-gray-900 border rounded-full p-1 shadow-sm text-sm">
+                <span class="material-symbols-outlined text-[18px]">edit</span>
+              </button>
+            {% endif %}
+          </div>
+ 
+          <div class="text-center">
+            <h2 class="text-lg font-semibold text-gray-900 dark:text-white truncate">{{ user.get_full_name|default:user.username }}</h2>
+            <div class="text-sm text-gray-500 dark:text-gray-400 mt-1 truncate">@{{ user.username }}</div>
+          </div>
+ 
+          <div class="mt-3 flex items-center gap-2">
+            {% if user.is_staff %}
+              <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-yellow-50 text-yellow-800 border border-yellow-100 dark:bg-yellow-900/10 dark:text-yellow-300">
+                <span class="material-symbols-outlined text-[18px] mr-1">admin_panel_settings</span> Admin
+              </span>
+            {% else %}
+              <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-primary/10 text-primary dark:bg-primary/20">
+                <span class="material-symbols-outlined text-[18px] mr-1">school</span> Student
+              </span>
+            {% endif %}
+          </div>
+
+          <div class="w-full mt-4 text-sm text-gray-600 dark:text-gray-400">
+            <div class="flex items-center justify-between py-2 border-t border-gray-100 dark:border-gray-800">
+              <span class="text-gray-700 dark:text-gray-200 font-medium">Email</span>
+              <span class="truncate">{{ user.email }}</span>
+            </div>
+            <div class="flex items-center justify-between py-2 border-t border-gray-100 dark:border-gray-800">
+              <span class="text-gray-700 dark:text-gray-200 font-medium">Name</span>
+              <span class="truncate">{{ user.first_name }} {{ user.last_name }}</span>
+            </div>
+            <div class="flex items-center justify-between py-2 border-t border-gray-100 dark:border-gray-800">
+              <span class="text-gray-700 dark:text-gray-200 font-medium">Member since</span>
+              <span>{{ user.date_joined|date:"M Y" }}</span>
+            </div>
+          </div>
+
+          <div class="w-full mt-4 flex flex-col gap-2">
+            {% if request.user == user %}
+              <a href="{% url 'edit_profile' %}" class="w-full text-center inline-flex items-center justify-center gap-2 px-4 py-2 bg-primary text-white rounded-md text-sm font-medium">
+                <span class="material-symbols-outlined">edit</span> Edit profile
+              </a>
+              <a href="{% url 'account_logout' %}" class="w-full text-center inline-flex items-center justify-center gap-2 px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-md text-sm">
+                <span class="material-symbols-outlined">logout</span> Log out
+              </a>
+            {% else %}
+              <a href="#" class="w-full text-center inline-flex items-center justify-center gap-2 px-4 py-2 bg-primary text-white rounded-md text-sm font-medium">
+                <span class="material-symbols-outlined">message</span> Message
+              </a>
+              <a href="#" class="w-full text-center inline-flex items-center justify-center gap-2 px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-md text-sm">
+                <span class="material-symbols-outlined">report</span> Report user
+              </a>
+            {% endif %}
+          </div>
+ 
+          <!-- Modal: avatar editor -->
+          <div id="avatar-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+            <div class="bg-white dark:bg-gray-900 rounded-md shadow-lg w-full max-w-md">
+              <div class="p-4 border-b dark:border-gray-800 flex items-center justify-between">
+                <h3 class="text-lg font-semibold">Change avatar</h3>
+                <button id="avatar-close" class="text-gray-600 dark:text-gray-300">✕</button>
+              </div>
+              <div class="p-4">
+                <p class="text-sm text-gray-600 dark:text-gray-400 mb-3">Choose an image (max 2MB).</p>
+                <div class="flex flex-col items-center gap-3">
+                  <img id="avatar-preview" src="{% if profile and profile.avatar_url %}{{ profile.avatar_url }}{% else %}https://via.placeholder.com/96{% endif %}" class="h-24 w-24 rounded-full object-cover border" alt="Preview">
+                  <input id="avatar-input" type="file" accept="image/*" class="block w-full text-sm text-gray-700 dark:text-gray-300" />
+                  <div class="w-full flex justify-end gap-2 mt-2">
+                    <button id="avatar-upload" class="px-4 py-2 bg-primary text-white rounded-md text-sm">Upload</button>
+                    <button id="avatar-cancel" class="px-4 py-2 border rounded-md text-sm">Cancel</button>
+                  </div>
+                  <div id="avatar-message" class="text-sm text-red-600 hidden mt-2"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+ 
+          <script>
+            (function(){
+              const editBtn = document.getElementById('edit-avatar-btn');
+              const openEditorBtn = document.getElementById('open-profile-editor');
+              const modal = document.getElementById('avatar-modal');
+              const closeBtn = document.getElementById('avatar-close');
+              const cancelBtn = document.getElementById('avatar-cancel');
+              const fileInput = document.getElementById('avatar-input');
+              const preview = document.getElementById('avatar-preview');
+              const uploadBtn = document.getElementById('avatar-upload');
+              const messageEl = document.getElementById('avatar-message');
+              const profileImg = document.getElementById('profile-avatar');
+              const MAX_SIZE = 2 * 1024 * 1024; // 2MB
+ 
+              function getCookie(name) {
+                let cookieValue = null;
+                if (document.cookie && document.cookie !== '') {
+                  const cookies = document.cookie.split(';');
+                  for (let i = 0; i < cookies.length; i++) {
+                    const cookie = cookies[i].trim();
+                    if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                      cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                      break;
+                    }
+                  }
+                }
+                return cookieValue;
+              }
+ 
+              function showModal() { modal.classList.remove('hidden'); messageEl.classList.add('hidden'); }
+              function hideModal() { modal.classList.add('hidden'); }
+ 
+              if (editBtn) editBtn.addEventListener('click', (e)=>{ e.preventDefault(); showModal(); });
+              if (openEditorBtn) openEditorBtn.addEventListener('click', (e)=>{ e.preventDefault(); showModal(); });
+              if (closeBtn) closeBtn.addEventListener('click', (e)=>{ e.preventDefault(); hideModal(); });
+              if (cancelBtn) cancelBtn.addEventListener('click', (e)=>{ e.preventDefault(); hideModal(); });
+ 
+              fileInput.addEventListener('change', (e)=>{
+                const f = e.target.files[0];
+                if (!f) return;
+                if (!f.type.startsWith('image/')) {
+                  messageEl.textContent = 'Please select an image file.';
+                  messageEl.classList.remove('hidden');
+                  return;
+                }
+                if (f.size > MAX_SIZE) {
+                  messageEl.textContent = 'Image too large (max 2MB).';
+                  messageEl.classList.remove('hidden');
+                  return;
+                }
+                messageEl.classList.add('hidden');
+                preview.src = URL.createObjectURL(f);
+              });
+ 
+              uploadBtn.addEventListener('click', async (e)=>{
+                e.preventDefault();
+                const f = fileInput.files[0];
+                if (!f) {
+                  messageEl.textContent = 'No file selected.';
+                  messageEl.classList.remove('hidden');
+                  return;
+                }
+                if (!f.type.startsWith('image/')) {
+                  messageEl.textContent = 'File must be an image.';
+                  messageEl.classList.remove('hidden');
+                  return;
+                }
+                if (f.size > MAX_SIZE) {
+                  messageEl.textContent = 'Image too large (max 2MB).';
+                  messageEl.classList.remove('hidden');
+                  return;
+                }
+                uploadBtn.disabled = true;
+                uploadBtn.textContent = 'Uploading...';
+                const fd = new FormData();
+                fd.append('avatar', f);
+                try {
+                  const res = await fetch("{% url 'change_avatar' %}", {
+                    method: 'POST',
+                    body: fd,
+                    headers: {
+                      'X-Requested-With': 'XMLHttpRequest',
+                      'X-CSRFToken': getCookie('csrftoken'),
+                    },
+                    credentials: 'same-origin'
+                  });
+                  const data = await res.json();
+                  if (data.status === 'ok') {
+                    profileImg.src = data.url;
+                    preview.src = data.url;
+                    const homeAvatar = document.getElementById('home-avatar');
+                    if (homeAvatar) homeAvatar.src = data.url;
+                    hideModal();
+                  } else {
+                    messageEl.textContent = data.message || 'Upload failed';
+                    messageEl.classList.remove('hidden');
+                  }
+                } catch (err) {
+                  messageEl.textContent = 'Upload error';
+                  messageEl.classList.remove('hidden');
+                } finally {
+                  uploadBtn.disabled = false;
+                  uploadBtn.textContent = 'Upload';
+                }
+              });
+            })();
+          </script>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right: activity & listings -->
+    <section class="lg:col-span-2 space-y-6">
+      <!-- Bio Section -->
+      {% if profile and profile.bio %}
+      <div class="bg-white dark:bg-gray-900 rounded-lg shadow-sm p-6">
+        <div class="flex items-start gap-3">
+          <div class="flex-shrink-0">
+            <span class="material-symbols-outlined text-2xl text-primary">person</span>
+          </div>
+          <div class="flex-1 min-w-0">
+            <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-2">About</h3>
+            <p class="text-gray-700 dark:text-gray-300 leading-relaxed whitespace-pre-wrap">{{ profile.bio }}</p>
+          </div>
+        </div>
+      </div>
+      {% endif %}
+
+      <!-- Sustainability Interests Section -->
+      {% if profile and profile.sustainability_interests %}
+      <div class="bg-white dark:bg-gray-900 rounded-lg shadow-sm p-6">
+        <div class="flex items-start gap-3">
+          <div class="flex-shrink-0">
+            <span class="material-symbols-outlined text-2xl text-green-600 dark:text-green-400">eco</span>
+          </div>
+          <div class="flex-1 min-w-0">
+            <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-3">Sustainability Interests</h3>
+            <div class="flex flex-wrap gap-2">
+              {% for interest_label in profile.get_sustainability_display %}
+                <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-green-100 text-green-800 border border-green-200 dark:bg-green-900/20 dark:text-green-300 dark:border-green-800">
+                  {{ interest_label }}
+                </span>
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+      </div>
+      {% endif %}
+
+      <div class="bg-white dark:bg-gray-900 rounded-lg shadow-sm p-6">
+        <div class="flex items-center justify-between">
+          <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Recent activity</h3>
+          {% if request.user == user %}
+            <a href="#" class="text-sm text-primary hover:underline">Manage activity</a>
+          {% endif %}
+        </div>
+
+        <ul class="mt-4 divide-y divide-gray-100 dark:divide-gray-800">
+          <li class="py-3 flex items-start justify-between">
+            <div>
+              <p class="text-sm text-gray-800 dark:text-gray-200">Posted <strong>Vintage Leather Backpack</strong></p>
+              <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">2 days ago</p>
+            </div>
+            <div class="text-sm text-gray-500 dark:text-gray-400">Listing</div>
+          </li>
+
+          <li class="py-3 flex items-start justify-between">
+            <div>
+              <p class="text-sm text-gray-800 dark:text-gray-200">Saved <strong>Graphic Design Textbook</strong></p>
+              <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">1 week ago</p>
+            </div>
+            <div class="text-sm text-gray-500 dark:text-gray-400">Saved</div>
+          </li>
+
+          <li class="py-3 flex items-start justify-between">
+            <div>
+              <p class="text-sm text-gray-800 dark:text-gray-200">Edited <strong>Study Desk with Drawers</strong></p>
+              <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">2 weeks ago</p>
+            </div>
+            <div class="text-sm text-gray-500 dark:text-gray-400">Edit</div>
+          </li>
+        </ul>
+      </div>
+
+      <div class="bg-white dark:bg-gray-900 rounded-lg shadow-sm p-6">
+        <div class="flex items-center justify-between">
+          <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Listings by {{ user.get_full_name|default:user.username }}</h3>
+          <a href="{% url 'listings:index' %}?seller={{ user.username }}" class="text-sm text-primary hover:underline">See all</a>
+        </div>
+ 
+        <div class="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-4">
+          {% if listings %}
+            {% for listing in listings|slice:":3" %}
+              <article class="flex items-start gap-3">
+                {% with imgs=listing.image_info %}
+                  <a href="{{ listing.get_absolute_url }}" class="block h-12 w-16 flex-shrink-0 rounded-md overflow-hidden bg-gray-100" title="{{ listing.title }}" aria-label="{{ listing.title }}" style="background-image:url('{% if imgs and imgs.0.thumbnail_url %}{{ imgs.0.thumbnail_url }}{% else %}https://via.placeholder.com/160x120{% endif %}'); background-size:cover; background-position:center;"></a>
+                {% endwith %}
+                <div class="min-w-0">
+                  <a href="{{ listing.get_absolute_url }}" class="text-sm font-medium text-gray-900 dark:text-white block truncate hover:underline">{{ listing.title }}</a>
+                  <div class="text-xs text-gray-500 dark:text-gray-400 mt-1">${{ listing.price }} · {{ listing.condition }}</div>
+                </div>
+              </article>
+            {% endfor %}
+            {% if listings|length > 3 %}
+              <div class="col-span-3 text-center">
+                <a href="{% url 'listings:index' %}?seller={{ user.username }}" class="text-sm text-primary hover:underline">See all {{ listings|length }} listings</a>
+              </div>
+            {% endif %}
+          {% else %}
+            <p class="text-sm text-gray-500">No listings yet.</p>
+          {% endif %}
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}
